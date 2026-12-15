@@ -12,6 +12,7 @@ function num(value, fallback) {
 
 export const config = {
   port: num(process.env.PORT, 3000),
+  host: process.env.HOST || "127.0.0.1",
   dbPath: process.env.DB_PATH || "gateway.db",
   adminToken: process.env.ADMIN_TOKEN || "",
   providerTimeoutMs: num(process.env.PROVIDER_TIMEOUT_MS, 15000),

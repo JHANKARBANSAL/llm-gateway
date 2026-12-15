@@ -10,7 +10,7 @@
     "dev": "node --watch src/server.js"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=22.5"
   },
   "dependencies": {
     "express": "^5.1.0"

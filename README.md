@@ -30,7 +30,8 @@ All config comes from env vars. Real env values win over `.env`. `.env` is ignor
 
 | Var | Default | What it does |
 | --- | --- | --- |
-| `PORT` | `3000` | HTTP port. Binds to `127.0.0.1` only. |
+| `PORT` | `3000` | HTTP port. Most hosts set this. |
+| `HOST` | `127.0.0.1` | Bind address. Keep the default locally. Set `0.0.0.0` on a host. |
 | `DB_PATH` | `gateway.db` | SQLite file path. |
 | `ADMIN_TOKEN` | empty | Required in the `x-admin-token` header for `/admin/*`. If empty, admin endpoints return 503. |
 | `MOCK_INPUT_PRICE_PER_1M` | `0.10` | Mock price, USD per 1M input tokens. Not real. |
@@ -178,3 +179,20 @@ On a provider error or timeout (`PROVIDER_TIMEOUT_MS`), the gateway moves to the
 provider in the chain. When fallback is used, the response has header
 `x-gateway-fallback: true`, body field `provider: "mock"`, and `gateway.fallbackErrors`.
 If every provider fails, the gateway returns `502` and does not charge the key.
+
+## Deploy
+
+Any host that runs a Node process and gives a persistent disk can run this. Example: Render (web service + disk).
+
+- **Build command**: `npm install`
+- **Start command**: `npm start`
+- **Port**: the app reads `PORT`. Do not hard-code a port. On Render, set the same value as the service port if the dashboard asks for one, or leave it to the host.
+- **Bind address**: set `HOST=0.0.0.0`. Locally the default is `127.0.0.1`, which a host cannot reach.
+- **Persistent disk**: SQLite is a file. Mount a disk (for example at `/data`) and set `DB_PATH=/data/gateway.db`. Without a disk, the database is lost on every deploy or restart.
+- **Env vars** (set in the host dashboard, never in the repo):
+  - `ADMIN_TOKEN` — a long random string. Required, or all `/admin/*` routes return 503.
+  - `LLM_BASE_URL` — optional, e.g. `https://api.openai.com/v1`.
+  - `LLM_API_KEY` — optional, the provider key. Only used when `LLM_BASE_URL` is also set.
+- **Node version**: `>=22.5` is needed (`node:sqlite`). Node 24 is recommended.
+
+With no `LLM_*` vars set, the live service uses the mock provider and needs no API key.

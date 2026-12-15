@@ -2,8 +2,8 @@ import { app } from "./app.js";
 import { config } from "./config.js";
 import { isRealProviderConfigured } from "./providers.js";
 
-app.listen(config.port, "127.0.0.1", () => {
-  console.log(`llm-gateway listening on http://127.0.0.1:${config.port}`);
+app.listen(config.port, config.host, () => {
+  console.log(`llm-gateway listening on http://${config.host}:${config.port}`);
   console.log(
     isRealProviderConfigured()
       ? "Providers: openai-compatible -> mock (fallback)"
