@@ -180,6 +180,18 @@ provider in the chain. When fallback is used, the response has header
 `x-gateway-fallback: true`, body field `provider: "mock"`, and `gateway.fallbackErrors`.
 If every provider fails, the gateway returns `502` and does not charge the key.
 
+## Website
+
+The gateway also serves a small web page at `/` (open `http://127.0.0.1:3000/` after `npm start`). It is plain HTML, CSS and JavaScript in `public/`, served by Express with `express.static`. There is no build step and no new dependency.
+
+The page has three panels:
+
+1. **Create a key**: type the admin token and a budget, then create a key. The key is shown once and filled into the other panels.
+2. **Chat**: type a message, pick a model, and send. The reply shows the provider, token counts, cost and budget.
+3. **Usage**: type a key (or key id) and see spend, remaining budget and the request table.
+
+The admin token and keys stay in the browser tab's `sessionStorage` and are sent only to this server. The page calls the same API as the curl examples. It is a demo front end: do not put an admin token on a public page you do not control.
+
 ## Deploy
 
 Any host that runs a Node process and gives a persistent disk can run this. Example: Render (web service + disk).

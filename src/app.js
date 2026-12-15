@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import { config } from "./config.js";
 import {
@@ -226,6 +228,10 @@ app.get("/admin/usage", adminAuth, (req, res) => {
     })),
   });
 });
+
+// Static website (public/index.html, style.css, app.js). No build step.
+const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+app.use(express.static(publicDir));
 
 app.use((req, res) => sendError(res, 404, "Not found.", "not_found_error"));
 
