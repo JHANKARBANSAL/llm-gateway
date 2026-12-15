@@ -2,7 +2,7 @@
 
 ## Tools used and what for
 
-- **Freebuff coding agent (Buffy)** — scaffolded the project, wrote the Express routes, SQLite helpers, providers, docs, and ran the curl tests. I (jhankar) reviewed the result and should be able to explain each file.
+- **AI coding assistant in the editor** — scaffolded the project, wrote the Express routes, SQLite helpers, providers, docs, and ran the curl tests. I (jhankar) reviewed the result and should be able to explain each file.
 - No other AI tools were used.
 
 ## One place the AI was wrong, and how it was caught
