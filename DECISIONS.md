@@ -68,6 +68,12 @@ Response
 - Pick: a fixed chain `[openai-compatible, mock]` when the real provider is configured, else `[mock]`. Each provider is tried once with `PROVIDER_TIMEOUT_MS`. On error or timeout, try the next. If all fail, return `502` with the list of attempts and mark the usage row failed with cost 0.
 - Tradeoff: a client can get a mock reply when the real provider is down. That is visible (`provider: "mock"`, `x-gateway-fallback: true`, `gateway.fallbackErrors`) but a client that only reads `content` will not notice. A real product would make fallback opt-in per key or return an error instead. For this task, "the call still works" is a better demo. No retry on the same provider: a timeout already spent the time budget, and a retry can double cost on a non-idempotent provider.
 
+### 6. Small website in `public/`
+
+- Options: an API-only service, or add a small web page.
+- Pick: a plain static page in `public/` (`index.html`, `style.css`, `app.js`), served by `express.static`. It has three panels: create a key, chat, and view usage. It calls the same HTTP API as the curl examples.
+- Tradeoff: it is a demo client, not a product UI. It adds no server behaviour, no build step, and no dependency. The admin token and keys stay in the browser tab's `sessionStorage`. Anyone with an admin token can use it, so do not expose an admin token on a public page you do not control.
+
 ## Why enforce budgets at the gateway
 
 Callers cannot be trusted with the budget. A caller can have a bug (a loop with no exit), can be a different team with its own deploy cycle, or can be an untrusted client. If the budget lived in the caller, one bad loop would spend real money on the server's provider key. The provider key is only on the gateway, so the gateway is the only place that can count every call and stop it before it costs money. The gateway also gives one place to see spend across all callers.
@@ -98,7 +104,7 @@ Tradeoffs accepted:
 - **Rate limiting**: budgets limit total spend, not burst rate.
 - **Key list, revoke, rotate, expiry**: create + use + usage was the ask. Revoke is a single `UPDATE`/`DELETE` when needed.
 - **Stale `pending` row cleanup**: a simple `UPDATE usage SET status='failed', cost_usd=0 WHERE status='pending' AND created_at < ...` on startup or on a timer. Skipped to keep the code small; it is the first thing I would add.
-- **Multi-tenant admins / login UI**: one static `ADMIN_TOKEN` is enough for an internal tool of this size.
+- **Multi-tenant admins / login UI**: one static `ADMIN_TOKEN` is enough for an internal tool of this size. The page in `public/` is only a static demo client for the API.
 - **Multimodal content** (content as an array of parts): the gateway accepts string content only and returns `400` otherwise.
 - **Docker, CI, tests**: the task asked for a working small service. I tested it by hand with curl and a fake slow provider.
 
