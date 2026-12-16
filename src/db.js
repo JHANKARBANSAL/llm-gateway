@@ -98,6 +98,17 @@ export function markFailed(usageId, { provider }) {
   );
 }
 
+// Release holds left behind by a crashed process. A pending row older than
+// maxAgeMs can no longer belong to a live request, so mark it failed with
+// cost 0 and give the budget back to the key.
+export function releaseStalePending(maxAgeMs) {
+  const cutoff = new Date(Date.now() - maxAgeMs).toISOString();
+  const r = db
+    .prepare("UPDATE usage SET status = 'failed', cost_usd = 0 WHERE status = 'pending' AND created_at < ?")
+    .run(cutoff);
+  return Number(r.changes);
+}
+
 export function listUsage(keyId) {
   return db
     .prepare(

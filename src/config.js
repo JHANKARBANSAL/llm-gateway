@@ -16,6 +16,7 @@ export const config = {
   dbPath: process.env.DB_PATH || "gateway.db",
   adminToken: process.env.ADMIN_TOKEN || "",
   providerTimeoutMs: num(process.env.PROVIDER_TIMEOUT_MS, 15000),
+  stalePendingMs: num(process.env.STALE_PENDING_MS, 60000),
   defaultMaxTokens: num(process.env.DEFAULT_MAX_TOKENS, 256),
   maxTokensLimit: num(process.env.MAX_TOKENS_LIMIT, 2048),
   mock: {

@@ -13,7 +13,7 @@ No API key is needed to run or test it. See `DECISIONS.md` for the design choice
 
 ## Setup
 
-Needs Node.js 24 or newer (it uses the built-in `node:sqlite` module).
+Needs Node.js 22.5 or newer (it uses the built-in `node:sqlite` module). Node 24 is recommended.
 
 ```bash
 cd llm-gateway
@@ -42,6 +42,7 @@ All config comes from env vars. Real env values win over `.env`. `.env` is ignor
 | `LLM_INPUT_PRICE_PER_1M` | `0.15` | Real provider input price, USD per 1M tokens. |
 | `LLM_OUTPUT_PRICE_PER_1M` | `0.60` | Real provider output price, USD per 1M tokens. |
 | `PROVIDER_TIMEOUT_MS` | `15000` | Timeout for one provider call. |
+| `STALE_PENDING_MS` | `60000` | Age at which a `pending` usage row is treated as left by a crash and released (cost 0). The effective wait is at least twice `PROVIDER_TIMEOUT_MS`. |
 | `DEFAULT_MAX_TOKENS` | `256` | Output limit when the caller does not send `max_tokens`. |
 | `MAX_TOKENS_LIMIT` | `2048` | Largest `max_tokens` the gateway accepts. |
 

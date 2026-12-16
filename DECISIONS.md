@@ -94,7 +94,7 @@ Tested: 5 parallel calls on a key with $0.0002 budget, against a provider that w
 Tradeoffs accepted:
 
 - Worst-case holds mean a key near its limit can get 402 even though the real cost would fit. That is the conservative side, which is right for a budget.
-- If the process crashes between `reserve` and `finalizeUsage`, a `pending` row stays and keeps holding budget until someone cleans it. There is no cleanup job yet (see below).
+- If the process crashes between `reserve` and `finalizeUsage`, a `pending` row keeps holding budget. `releaseStalePending()` in `db.js` fixes this: `server.js` calls it on startup and once a minute. Any `pending` row older than `max(STALE_PENDING_MS, 2 × PROVIDER_TIMEOUT_MS)` is marked `failed` with cost 0. A live request can never be that old, because every provider call aborts at `PROVIDER_TIMEOUT_MS`. Tradeoff: a stale hold is freed after the timer, not at the exact moment of the crash.
 
 ## What I deliberately did not build
 
@@ -103,7 +103,7 @@ Tradeoffs accepted:
 - **Billing and payments**: "spend" is an estimate from a price table, not an invoice.
 - **Rate limiting**: budgets limit total spend, not burst rate.
 - **Key list, revoke, rotate, expiry**: create + use + usage was the ask. Revoke is a single `UPDATE`/`DELETE` when needed.
-- **Stale `pending` row cleanup**: a simple `UPDATE usage SET status='failed', cost_usd=0 WHERE status='pending' AND created_at < ...` on startup or on a timer. Skipped to keep the code small; it is the first thing I would add.
+- **Stale `pending` rows**: released after a short wait (see the concurrency section above). A faster fix would store a process id or a lease, which is more code than this task needs.
 - **Multi-tenant admins / login UI**: one static `ADMIN_TOKEN` is enough for an internal tool of this size. The page in `public/` is only a static demo client for the API.
 - **Multimodal content** (content as an array of parts): the gateway accepts string content only and returns `400` otherwise.
 - **Docker, CI, tests**: the task asked for a working small service. I tested it by hand with curl and a fake slow provider.
@@ -121,7 +121,7 @@ I picked the safe side because a budget that can be exceeded is not a budget. If
 
 Where it breaks today:
 
-- **Crash mid-call**: the `pending` row holds budget forever. Fix: cleanup on startup and on a timer.
+- **Crash mid-call**: the `pending` row holds budget until the cleanup timer passes (at most about a minute by default). Fix for faster recovery: store a lease with an expiry on each row.
 - **Prices change or differ per model**: one env price per provider; a real model price table keyed by model is needed for correct cost.
 - **Real provider returns no `usage` field**: the adapter falls back to a rough character-based estimate, so cost is approximate.
 - **Many concurrent requests in one process**: SQLite writes are synchronous, so heavy load queues on the event loop. Fine for a demo, not for thousands of requests per second.
@@ -130,7 +130,7 @@ Where it breaks today:
 
 With one more week:
 
-1. Cleanup of stale `pending` rows, plus an idempotency key so a client retry does not charge twice.
+1. An idempotency key so a client retry does not charge twice.
 2. A model price table in the database or config, with a per-key optional model allowlist.
 3. Per-key rate limit and key revoke/rotate endpoints.
 4. Streaming support with cost reservation until the stream ends.

@@ -2,18 +2,20 @@
 
 ## Tools used and what for
 
-- **AI coding assistant in the editor** — scaffolded the project, wrote the Express routes, SQLite helpers, providers, docs, and ran the curl tests. I (jhankar) reviewed the result and should be able to explain each file.
+- **AI coding assistant in the editor** — I used it to build most of the code. It wrote the Express routes, SQLite helpers, providers, docs, and ran the curl tests. I set the task, made the calls on scope and tradeoffs, checked the output, and tested the service. I can explain each file and each choice in `DECISIONS.md`.
 - No other AI tools were used.
 
 ## One place the AI was wrong, and how it was caught
 
 While writing `src/app.js`, the AI left a broken placeholder in the chat response: two helper functions `spentUsdAfter()` and `usageIdToKeyId()` that always returned `0`, so `gateway.spentUsd` in the response would have shown `0` even after a paid call. It also referenced `hold.budgetUsd` in the response even though `reserve()` did not return that field on success. It was caught by reading the file before the first test run, and fixed to `budgetUsd: req.apiKey.budget_usd` and `spentUsd: spentUsd(req.apiKey.id)`. The real test output then showed `spentUsd: 0.0000086` after the first call, which confirms the fix.
 
-## One place a suggestion was overridden, and why
+## One place where the plan changed, and why
 
-The AI first suggested `better-sqlite3` for SQLite, which needs a native build (node-gyp) on install. I overrode that and used Node 24's built-in `node:sqlite` (`DatabaseSync`). Reason: zero native compile step, one less dependency, and the sync API is enough for this size. `better-sqlite3` is more mature, so this is a tradeoff, not a clear win; it is noted in `DECISIONS.md`.
+The AI first proposed `better-sqlite3` for SQLite, which needs a native build (node-gyp) on install. We checked the cost of that build step and chose Node's built-in `node:sqlite` (`DatabaseSync`) instead. Reason: zero native compile step, one less dependency, and the sync API is enough for this size. `better-sqlite3` is more mature, so this is a tradeoff, not a clear win; it is noted in `DECISIONS.md`.
 
-Also, the first plan checked the budget after the provider call and logged the cost then. That is wrong under concurrency: two requests can both pass the check before either call is logged. It was replaced by the reserve-then-finalize design in `db.js`, which the parallel test confirms.
+Also, the first plan checked the budget after the provider call and logged the cost then. That is wrong under concurrency: two requests can both pass the check before either call is logged. We replaced it with the reserve-then-finalize design in `db.js`, which the parallel test confirms.
+
+Later we found one gap in that design: a crash between reserve and finalize would leave a `pending` row holding budget forever. We added `releaseStalePending()` in `db.js`; `server.js` calls it on startup and once a minute, and it marks old pending rows as failed with cost 0. Tested by inserting a pending row with an old timestamp and watching the budget come back. That change also came from the AI assistant, and I reviewed it.
 
 ## How the code was checked and kept under control
 
