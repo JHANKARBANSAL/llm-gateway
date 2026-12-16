@@ -6,6 +6,8 @@ It sits between apps and an AI provider. Apps call the gateway with a virtual ke
 
 No API key is needed to run it or test it: the built-in mock provider answers every call.
 
+**Live demo:** https://llm-gateway-1-93cu.onrender.com/ (free Render plan: the first request after a quiet period can take about 30 seconds to wake up)
+
 - Design choices and tradeoffs: [`DECISIONS.md`](DECISIONS.md)
 - How AI was used and how the code was checked: [`AI-LOG.md`](AI-LOG.md)
 
@@ -202,7 +204,13 @@ Response:
 }
 ```
 
-Running against a deployed host? Replace `BASE` with the service URL. Set `HOST=0.0.0.0` on the host.
+Running against the deployed host:
+
+```bash
+BASE=https://llm-gateway-1-93cu.onrender.com
+```
+
+Then run the same curl commands with your own `ADMIN` token and a key from step 1. The live demo uses the mock provider, so no provider key is needed.
 
 ## 7. Errors
 
@@ -238,9 +246,21 @@ The admin token and keys stay in the browser tab's `sessionStorage` and are sent
 
 ## 10. Deploy
 
-Any host that runs a long-lived Node process and gives a persistent disk can run this. Example: Render (web service + disk).
+Live on Render: https://llm-gateway-1-93cu.onrender.com/
 
+Render runs the service as a web service. Build command is `npm install`, start command is `npm start`.
 
+Environment variables on Render:
+
+| Key | Value |
+| --- | --- |
+| `HOST` | `0.0.0.0` |
+| `DB_PATH` | `gateway.db` (or `/var/data/gateway.db` with a disk mounted at `/var/data`) |
+| `ADMIN_TOKEN` | A long random secret, set only in Render |
+
+The live demo runs on the free plan without a disk, so the SQLite file is reset when Render redeploys or restarts the service. To keep data across restarts, add a Render disk mounted at `/var/data` (paid instance) and set `DB_PATH=/var/data/gateway.db`. Add `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` to call a real provider; otherwise the mock provider answers.
+
+Vercel and other serverless hosts do not work for this service: they have a read-only file system and no long-lived process for SQLite.
 
 ## 11. Project layout
 
