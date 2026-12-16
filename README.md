@@ -195,7 +195,9 @@ The admin token and keys stay in the browser tab's `sessionStorage` and are sent
 
 ## Deploy
 
-Any host that runs a Node process and gives a persistent disk can run this. Example: Render (web service + disk).
+Any host that runs a long-lived Node process and gives a persistent disk can run this. Example: Render (web service + disk).
+
+**Do not use a serverless host** such as Vercel, Netlify Functions, or Cloudflare Workers. This app keeps its data in a SQLite file and reserves budget in one long-lived process. A serverless host has a read-only filesystem (only `/tmp` is writable), does not share that file between instances, and does not keep it after the function stops. The deploy looks successful, but the first request fails with `500 FUNCTION_INVOCATION_FAILED`, and any data written would be lost.
 
 - **Build command**: `npm install`
 - **Start command**: `npm start`
