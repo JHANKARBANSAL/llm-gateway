@@ -6,33 +6,37 @@ A small LLM gateway on Node.js + Express with a SQLite file datastore. Callers u
 
 ## Request lifecycle
 
+Left to right: one `POST /v1/chat/completions` request.
+
 ```
-Client
-  |  POST /v1/chat/completions   Authorization: Bearer gw_...
-  v
-Express app  (src/app.js)
-  |  1. validate body (messages, max_tokens, stream false)
-  v
-Auth  (callerAuth)
-  |  2. SHA-256 the key, look it up in keys table  -> 401 if missing/unknown
-  v
-Budget check + reservation  (db.reserve, src/db.js)
-  |  3. BEGIN IMMEDIATE
-  |     spent = SUM(cost_usd) for this key (includes in-flight estimates)
-  |     if spent + worst_case_estimate > budget  -> ROLLBACK, 402
-  |     else INSERT usage row (status 'pending', cost = estimate); COMMIT
-  v
-Provider chain  (src/providers.js)
-  |  4. [openai-compatible (if configured)] -> [mock]
-  |     each call has a timeout; on error/timeout try the next
-  |     all failed -> mark row 'failed' (cost 0), return 502
-  v
-Usage finalize  (db.finalizeUsage)
-  |  5. UPDATE row: provider, real token counts, real cost, status 'ok'
-  v
-Response
-     6. OpenAI-shaped JSON + gateway summary (costUsd, spentUsd, budgetUsd, usedFallback)
+CLIENT                        GATEWAY (src/app.js)          SQLITE (src/db.js)               PROVIDER (src/providers.js)
+    │                         │                             │                                │
+    │ 1 POST /v1/chat/completions
+    │   Authorization: Bearer gw_...
+    ├─────────────────────────►│                             │                                │
+    │                         │ 2 validate body             │                                │
+    │                         │ 3 auth: hash key            │                                │
+    │                         ├────────────────────────────►│ SELECT keys -> 401 if none     │
+    │                         │ 4 reserve worst-case cost   │                                │
+    │                         ├────────────────────────────►│ BEGIN IMMEDIATE                │
+    │                         │   spent + hold <= budget?   │ INSERT usage pending           │
+    │                         │◄────────────────────────────┤ hold row, or rollback -> 402   │
+    │                         │ 5 call providers            │                                │
+    │                         ├─────────────────────────────┼───────────────────────────────►│ openai-compatible
+    │                         │                             │                                │ (if env set), then mock
+    │                         │                             ┼───────────────────────────────◄┤ content, tokens, provider
+    │                         │ 6 finalize usage            │                                │
+    │                         ├────────────────────────────►│ UPDATE row: ok, real cost      │
+    │ 7 200 JSON (OpenAI shape + gateway summary)
+    │◄────────────────────────│                             │                                │
 ```
+
+Failure paths:
+
+- Step 2 fails: return `400`. No row is written.
+- Step 3 fails: return `401`. No row is written.
+- Step 4 fails: rollback and return `402`. No hold is kept.
+- Step 5: on an error or timeout, try the next provider. If all fail, mark the row `failed` with cost 0 and return `502`.
 
 `GET /admin/usage?key=...` reads the same rows and returns the key's budget, spend, remaining budget, and each request.
 
