@@ -105,6 +105,7 @@ Tradeoffs accepted:
 - **Key list, revoke, rotate, expiry**: create + use + usage was the ask. Revoke is a single `UPDATE`/`DELETE` when needed.
 - **Stale `pending` rows**: released after a short wait (see the concurrency section above). A faster fix would store a process id or a lease, which is more code than this task needs.
 - **Multi-tenant admins / login UI**: one static `ADMIN_TOKEN` is enough for an internal tool of this size. The page in `public/` is only a static demo client for the API.
+- **Response caching**: the idea was outlined and declined. Every call must count against the budget and appear in usage; a cache adds a second data path, stale-data risk, and a "is a hit charged?" policy question. Out of scope here.
 - **Multimodal content** (content as an array of parts): the gateway accepts string content only and returns `400` otherwise.
 - **Docker, CI, tests**: the task asked for a working small service. I tested it by hand with curl and a fake slow provider.
 

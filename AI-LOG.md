@@ -2,12 +2,16 @@
 
 ## Tools used and what for
 
-- **AI coding assistant in the editor** — I used it to build most of the code. It wrote the Express routes, SQLite helpers, providers, docs, and ran the curl tests. I set the task, made the calls on scope and tradeoffs, checked the output, and tested the service. I can explain each file and each choice in `DECISIONS.md`.
+- **AI coding agent in the Freebuff desktop app** (agent mode, with its default model) — I used it to build most of the code. It wrote the Express routes, SQLite helpers, providers, docs, and ran the curl tests. I set the task, made the calls on scope and tradeoffs, checked the output, and tested the service. I can explain each file and each choice in `DECISIONS.md`.
 - No other AI tools were used.
 
 ## One place the AI was wrong, and how it was caught
 
 While writing `src/app.js`, the AI left a broken placeholder in the chat response: two helper functions `spentUsdAfter()` and `usageIdToKeyId()` that always returned `0`, so `gateway.spentUsd` in the response would have shown `0` even after a paid call. It also referenced `hold.budgetUsd` in the response even though `reserve()` did not return that field on success. It was caught by reading the file before the first test run, and fixed to `budgetUsd: req.apiKey.budget_usd` and `spentUsd: spentUsd(req.apiKey.id)`. The real test output then showed `spentUsd: 0.0000086` after the first call, which confirms the fix.
+
+## One place I overrode the AI's suggestion, and why
+
+The AI explained how to add a response cache: hash the model and messages, save each reply in SQLite, and return the saved reply when the same request came again. I said no and did not add it. Reasons: every call must count against the budget and show up in usage, a cache adds a second data path and a stale-data risk, and it was not needed for this task. It stays on the "did not build" list in `DECISIONS.md`.
 
 ## One place where the plan changed, and why
 
@@ -27,6 +31,6 @@ Later we found one gap in that design: a crash between reserve and finalize woul
 
 ## Something learned from scratch
 
-- **`BEGIN IMMEDIATE` plus a reservation row**: I had not used this pattern before. The idea is to hold budget for in-flight calls by inserting a `pending` row with the worst-case cost inside a write transaction, then update it to the real cost when the call ends. SQLite's write lock makes the check and the insert one atomic step.
-- **Node 24 built-ins**: `node:sqlite` (`DatabaseSync`), `process.loadEnvFile()` for `.env` without the `dotenv` package, and `AbortSignal.timeout(ms)` to give `fetch` a timeout.
+- **`BEGIN IMMEDIATE` plus a reservation row**: I had not used this pattern before. The idea is to hold budget for in-flight calls by inserting a `pending` row with the worst-case cost inside a write transaction, then update it to the real cost when the call ends. SQLite's write lock makes the check and the insert one atomic step. I got up to speed by reading the Node docs on `node:sqlite`, writing a small script to test the transaction, and then running the loop and parallel curl tests to confirm it.
+- **Node 22.5+ built-ins**: `node:sqlite` (`DatabaseSync`), `process.loadEnvFile()` for `.env` without the `dotenv` package, and `AbortSignal.timeout(ms)` to give `fetch` a timeout. I read the Node API docs for each before using it.
 - **HTTP 402** means "Payment Required"; it fits a budget rejection better than 429, which means "Too Many Requests".
